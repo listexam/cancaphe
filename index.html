@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Hái Cà Phê</title>
+    <link rel="icon" href="logo.png?v=2" type="image/png" />
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font chữ Be Vietnam Pro & Inter tối ưu hiển thị tiếng Việt và số liệu -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Be Vietnam Pro"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        coffee: {
+                            50: '#fdf8f6',
+                            100: '#f2e8e5',
+                            200: '#eaddd7',
+                            600: '#6f4e37',
+                            700: '#5a3e2b',
+                            800: '#463021',
+                            900: '#332217',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Căn chỉnh số thẳng hàng (Tabular Figures) cho bảng tài chính/sản lượng */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Thanh cuộn mượt mà trên điện thoại và máy tính */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Ghim cố định cột Ngày bên trái trên màn hình nhỏ */
+        .sticky-col {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+        }
+
+        .sticky-col-shadow {
+            box-shadow: 2px 0 6px -2px rgba(0, 0, 0, 0.08);
+        }
+
+        /* Hiệu ứng chấm trạng thái trực tiếp */
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.8;
+            }
+
+            100% {
+                transform: scale(2.2);
+                opacity: 0;
+            }
+        }
+
+        .live-dot::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background-color: currentColor;
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+    <!-- Thanh điều hướng & Trạng thái cập nhật trên cùng -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <!-- Tiêu đề chính -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-700 to-coffee-700 flex items-center justify-center text-white shadow-sm shrink-0">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 id="sheetTitle"
+                                class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                                Quản Lý Hái Cà Phê
+                            </h1>
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                                <span id="statusIndicator"
+                                    class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                                    <span class="relative flex h-2 w-2 text-emerald-500 live-dot">
+                                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
+                                    </span>
+                                    <span id="statusText">Đang đồng bộ trực tiếp</span>
+                                </span>
+                                <span>•</span>
+                                <span id="lastUpdatedText" class="tabular-nums">Vừa xong</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Nút cài đặt link trên mobile -->
+                    <button onclick="toggleConfigModal()"
+                        class="sm:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100 active:bg-slate-200 transition"
+                        title="Cấu hình liên kết Google Sheet">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Bộ điều khiển làm mới tự động -->
+                <div
+                    class="flex items-center justify-between sm:justify-end gap-2 bg-slate-100/80 sm:bg-transparent p-1.5 sm:p-0 rounded-xl">
+
+                    <div class="flex items-center gap-1.5">
+                        <button id="refreshBtn" onclick="manualRefresh()"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-semibold shadow-sm transition">
+                            <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"
+                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            <span>Cập nhật</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-10 sm:py-6 space-y-5 sm:space-y-6">
+
+        <!-- Thanh thông báo chế độ ngoại tuyến (chỉ hiện khi không tải được từ mạng) -->
+        <div id="noticeBanner"
+            class="hidden bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Đang hiển thị dữ liệu lưu gần nhất (kiểm tra mạng hoặc nhấn <b>Cập nhật</b> để đồng bộ lại với
+                    Google Sheets).</span>
+            </div>
+            <button onclick="manualRefresh()"
+                class="underline font-bold text-amber-800 hover:text-amber-950 shrink-0">Thử lại</button>
+        </div>
+
+        <!-- KHU VỰC 1: TỔNG QUAN TOÀN MÙA VỤ & CÂN ĐẠI LÝ -->
+        <section aria-label="Tổng hợp toàn mùa vụ"
+            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 sm:gap-4">
+
+            <!-- Thẻ 1: TỔNG TIỀN CÔNG TẤT CẢ NGƯỜI HÁI (Cố định toàn bộ các đợt) -->
+            <div
+                class="sm:col-span-2 lg:col-span-5 bg-gradient-to-br from-emerald-700 via-emerald-800 to-teal-900 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <span
+                            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/15 text-emerald-100">
+                            Toàn bộ các đợt
+                        </span>
+                        <h2 class="text-sm sm:text-base font-bold text-white mt-2">
+                            Tổng tiền công tất cả người hái
+                        </h2>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-[11px] text-emerald-200 block">Tổng cà tươi</span>
+                        <span id="kpiAllTimeFreshKg"
+                            class="text-sm sm:text-base font-extrabold text-white tabular-nums">
+                            25.971 kg
+                        </span>
+                    </div>
+                </div>
+                <div class="mt-3 pt-3 border-t border-white/15 flex items-baseline justify-between gap-2">
+                    <div id="kpiAllTimeMoney"
+                        class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums tracking-tight">
+                        35.060.850 đ
+                    </div>
+                    <span class="text-xs text-emerald-200 font-medium shrink-0">Bê + Hải</span>
+                </div>
+            </div>
+
+            <!-- Thẻ 2: Đơn giá hái -->
+            <div
+                class="lg:col-span-3 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Đơn giá hái</span>
+                    <span class="p-1.5 rounded-lg bg-coffee-100 text-coffee-700">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                        </svg>
+                    </span>
+                </div>
+                <div class="mt-3">
+                    <div id="kpiUnitPrice" class="text-2xl sm:text-3xl font-extrabold text-coffee-800 tabular-nums">
+                        1.350 đ</div>
+                    <p class="text-xs text-slate-500 mt-1">Đơn giá mỗi 1 kg cà tươi</p>
+                </div>
+            </div>
+
+            <!-- Thẻ 3: Cân cà nhân & Đại lý (Giải thích rõ 1,9744 = 1 tấn 974,4 kg) -->
+            <div
+                class="lg:col-span-4 bg-gradient-to-br from-amber-50 to-orange-50/80 rounded-2xl p-4 sm:p-5 border border-amber-200/90 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-rose-700">Cân cà nhân • Đại lý</span>
+                    <span id="kpiTotalKernelKg"
+                        class="px-2.5 py-0.5 rounded-lg bg-white border border-amber-200 text-xs font-extrabold text-slate-800 tabular-nums">
+                        6.039,00 kg nhân
+                    </span>
+                </div>
+                <div class="mt-2.5">
+                    <div class="flex items-baseline justify-between gap-2">
+                        <span id="kpiDealerTons" class="text-xl sm:text-2xl font-extrabold text-amber-950 tabular-nums">
+                            1,9744 Tấn nhân đại lý
+                        </span>
+                    </div>
+                    <p id="kpiDealerExplained"
+                        class="text-xs font-semibold text-amber-800 mt-1 bg-amber-200/60 inline-block px-2 py-0.5 rounded-md">
+                        (= 1 tấn 974,4 kg nhân)
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- KHU VỰC 2: THANH CHỌN ĐỢT NỔI BẬT + KHUNG SO SÁNH RIÊNG GIỮA BÊ VÀ HẢI -->
+        <section aria-label="So sánh người hái Bê và Hải"
+            class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm space-y-4">
+
+            <!-- Thanh chọn Đợt nổi bật ở ngay đầu khu vực so sánh -->
+            <div
+                class="bg-slate-100/90 p-2.5 sm:p-3 rounded-xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 text-xs font-bold text-slate-700 shrink-0">
+                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                    </svg>
+                    <span>Chọn đợt xem tiền công:</span>
+                </div>
+                <!-- Các nút [ Tất cả ] [ Đợt 1 ] [ Đợt 2 ] [ Đợt 3 ] [ Đợt 4, 5, 6... ] tự động sinh -->
+                <div id="batchFilterContainer" class="flex flex-wrap items-center gap-1.5" role="group"></div>
+            </div>
+
+            <!-- Tiêu đề & Tổng tiền riêng của Đợt đang chọn -->
+            <div
+                class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-slate-100 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-7 rounded-full bg-emerald-600 shrink-0"></span>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex flex-wrap items-center gap-2">
+                            <span>So sánh người hái Bê & Hải</span>
+                            <span id="activeScopeBadge"
+                                class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800">
+                                Đang xem: Tất cả các đợt
+                            </span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Bấm từng Đợt phía trên để xem riêng thành tiền của Bê,
+                            Hải và tổng đợt đó</p>
+                    </div>
+                </div>
+
+                <!-- Hộp hiển thị Tổng tiền công riêng của phạm vi đang chọn -->
+                <div
+                    class="bg-slate-900 text-white px-4 py-2.5 rounded-xl flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                    <div>
+                        <div id="scopeTotalLabel" class="text-[11px] text-slate-300">Tổng tiền công (Tất cả các đợt):
+                        </div>
+                        <div id="scopeTotalKgSub" class="text-xs font-semibold text-emerald-400 tabular-nums">25.971 kg
+                            cà tươi</div>
+                    </div>
+                    <div id="scopeTotalMoney" class="text-lg sm:text-xl font-extrabold text-amber-300 tabular-nums">
+                        35.060.850 đ
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2 Khung riêng biệt đặt cạnh nhau: BÊ vs HẢI -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                <!-- KHUNG CỦA BÊ -->
+                <div
+                    class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-sky-50/90 to-blue-50/50 border-2 border-sky-200/90 flex flex-col justify-between relative overflow-hidden">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div
+                                class="w-10 h-10 rounded-xl bg-sky-600 text-white font-extrabold text-base flex items-center justify-center shadow-xs">
+                                BÊ
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">Người hái: BÊ</div>
+                                <div id="beScopeSubtitle" class="text-xs font-medium text-sky-700">Tất cả các đợt</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="beSharePercent"
+                                class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-sky-600 text-white tabular-nums">
+                                48,4%
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mt-4 pt-3.5 border-t border-sky-200/70">
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 block">Sản lượng hái</span>
+                            <span id="beScopeKg"
+                                class="text-xl sm:text-2xl font-extrabold text-sky-950 tabular-nums mt-0.5 block">
+                                12.564 kg
+                            </span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-medium text-slate-500 block">Thành tiền công</span>
+                            <span id="beScopeMoney"
+                                class="text-xl sm:text-2xl font-extrabold text-rose-600 tabular-nums mt-0.5 block">
+                                16.961.400 đ
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <div class="w-full h-2 bg-sky-200/70 rounded-full overflow-hidden">
+                            <div id="beProgressBar" class="h-full bg-sky-600 rounded-full transition-all duration-500"
+                                style="width: 48.4%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KHUNG CỦA HẢI -->
+                <div
+                    class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-teal-50/90 to-emerald-50/50 border-2 border-teal-200/90 flex flex-col justify-between relative overflow-hidden">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div
+                                class="w-10 h-10 rounded-xl bg-teal-600 text-white font-extrabold text-base flex items-center justify-center shadow-xs">
+                                HẢI
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">Người hái: HẢI</div>
+                                <div id="haiScopeSubtitle" class="text-xs font-medium text-teal-700">Tất cả các đợt
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="haiSharePercent"
+                                class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-teal-600 text-white tabular-nums">
+                                51,6%
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mt-4 pt-3.5 border-t border-teal-200/70">
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 block">Sản lượng hái</span>
+                            <span id="haiScopeKg"
+                                class="text-xl sm:text-2xl font-extrabold text-teal-950 tabular-nums mt-0.5 block">
+                                13.407 kg
+                            </span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-medium text-slate-500 block">Thành tiền công</span>
+                            <span id="haiScopeMoney"
+                                class="text-xl sm:text-2xl font-extrabold text-rose-600 tabular-nums mt-0.5 block">
+                                18.099.450 đ
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <div class="w-full h-2 bg-teal-200/70 rounded-full overflow-hidden">
+                            <div id="haiProgressBar" class="h-full bg-teal-600 rounded-full transition-all duration-500"
+                                style="width: 51.6%"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- KHU VỰC 3: BỐ CỤC 2 CỘT TRÊN DESKTOP (BẢNG CHI TIẾT TRÁI + TỔNG HỢP ĐỢT PHẢI) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+
+            <!-- CỘT TRÁI (8/12 trên Desktop): BẢNG CHI TIẾT THU HÁI HẰNG NGÀY -->
+            <section class="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                <div class="p-3.5 sm:p-4 border-b border-slate-200/80 flex flex-col gap-3 bg-slate-50/60">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Chi tiết thu hái hằng ngày</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Tự động cập nhật khi bạn thêm ngày hoặc Đợt 4, 5,
+                                6... trên Google Sheets</p>
+                        </div>
+
+                        <!-- Ô tìm kiếm nhanh theo ngày -->
+                        <div class="relative w-full sm:w-52 shrink-0">
+                            <input type="text" id="dateSearchInput" oninput="renderTable()"
+                                placeholder="Tìm ngày (vd: 11/2026)..."
+                                class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition">
+                            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Thanh nút chọn nhanh [ Tất cả ] [ Đợt 1 ] [ Đợt 2 ] [ Đợt 3 ] ... ngay tại Chi tiết thu hái hằng ngày -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200/70">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Lọc nhanh theo
+                            đợt:</span>
+                        <div id="tableBatchFilterContainer" class="flex flex-wrap items-center gap-1.5" role="group">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ghi chú cuộn ngang trên mobile -->
+                <div
+                    class="sm:hidden px-3.5 py-1.5 bg-sky-50/70 border-b border-sky-100 text-[11px] text-sky-800 flex items-center justify-between">
+                    <span>← Vuốt ngang bảng để xem đầy đủ cột →</span>
+                    <span class="font-semibold">Cột Ngày được ghim</span>
+                </div>
+
+                <!-- Bảng dữ liệu Responsive với cột Ngày ghim cố định -->
+                <div class="overflow-x-auto custom-scrollbar relative">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead>
+                            <!-- Hàng tiêu đề nhóm -->
+                            <tr
+                                class="bg-slate-100/90 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                                <th
+                                    class="sticky-col sticky-col-shadow bg-slate-100 px-3.5 py-2 text-slate-700 border-r border-slate-200/80">
+                                    Thời gian</th>
+                                <th colspan="2"
+                                    class="px-3 py-2 text-center text-sky-800 bg-sky-50/70 border-r border-slate-200/80">
+                                    BÊ • <span id="thBeTotalMoney"
+                                        class="text-rose-600 font-extrabold tabular-nums">16.961.400 đ</span>
+                                </th>
+                                <th colspan="2"
+                                    class="px-3 py-2 text-center text-teal-800 bg-teal-50/70 border-r border-slate-200/80">
+                                    HẢI • <span id="thHaiTotalMoney"
+                                        class="text-rose-600 font-extrabold tabular-nums">18.099.450 đ</span>
+                                </th>
+                                <th class="px-3.5 py-2 text-right text-emerald-900 bg-emerald-50/70">
+                                    Tổng • <span id="thGrandTotalMoney"
+                                        class="text-rose-600 font-extrabold tabular-nums">35.060.850 đ</span>
+                                </th>
+                            </tr>
+                            <!-- Hàng tiêu đề cột chi tiết -->
+                            <tr class="bg-white border-b-2 border-slate-200 text-xs font-bold text-slate-700">
+                                <th
+                                    class="sticky-col sticky-col-shadow bg-white px-3.5 py-3 border-r border-slate-200/80">
+                                    Ngày</th>
+                                <th class="px-3 py-3 text-right text-sky-900 bg-sky-50/30">BÊ (Kg)</th>
+                                <th
+                                    class="px-3 py-3 text-right text-slate-700 bg-sky-50/30 border-r border-slate-200/80">
+                                    Thành tiền</th>
+                                <th class="px-3 py-3 text-right text-teal-900 bg-teal-50/30">HẢI (Kg)</th>
+                                <th
+                                    class="px-3 py-3 text-right text-slate-700 bg-teal-50/30 border-r border-slate-200/80">
+                                    Thành tiền</th>
+                                <th class="px-3.5 py-3 text-right text-emerald-900 bg-emerald-50/30">Tổng kg hằng ngày
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="harvestTableBody"
+                            class="divide-y divide-slate-200/70 text-xs sm:text-sm tabular-nums">
+                            <!-- Render tự động -->
+                        </tbody>
+                        <tfoot id="harvestTableFoot"
+                            class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs sm:text-sm text-slate-900 tabular-nums">
+                            <!-- Dòng tổng kết ở cuối bảng -->
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Chú thích màu sắc các đợt dưới chân bảng (Tự động sinh) -->
+                <div
+                    class="px-4 py-3 bg-slate-50 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <div id="batchLegendContainer" class="flex flex-wrap items-center gap-3"></div>
+                    <span id="rowCountLabel" class="text-slate-500 font-medium">Hiển thị 16 ngày</span>
+                </div>
+            </section>
+
+            <!-- CỘT PHẢI (4/12 trên Desktop): CHI TIẾT CÁC ĐỢT CÂN CÀ NHÂN & ĐẠI LÝ -->
+            <aside class="lg:col-span-4 space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                    <div
+                        class="p-3.5 sm:p-4 border-b border-slate-200/80 bg-gradient-to-r from-coffee-50 to-amber-50/60 flex items-center justify-between">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Cân cà nhân & Đại lý</h2>
+                            <p class="text-xs text-slate-600 mt-0.5">Nhấn vào từng đợt để lọc chi tiết</p>
+                        </div>
+                        <span id="totalBatchesBadge"
+                            class="px-2.5 py-1 rounded-xl bg-white border border-amber-200 text-xs font-bold text-rose-700 shadow-2xs">
+                            3 Đợt
+                        </span>
+                    </div>
+
+                    <!-- Danh sách các thẻ Đợt (Hỗ trợ không giới hạn số đợt) -->
+                    <div id="batchesContainer" class="p-3.5 sm:p-4 space-y-3"></div>
+
+                    <!-- Tổng kết chân khối Cân cà nhân -->
+                    <div class="p-3.5 sm:p-4 bg-slate-900 text-white space-y-1.5">
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span id="asideFreshLabel">Tổng cà tươi tất cả đợt:</span>
+                            <span id="asideTotalFreshKg" class="font-bold text-white tabular-nums">25.971 kg</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span>Tổng cà nhân quy đổi:</span>
+                            <span id="asideTotalKernelKg" class="font-bold text-emerald-400 tabular-nums">6.039,00 kg
+                                nhân</span>
+                        </div>
+                        <div class="pt-2 border-t border-slate-700/80">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-amber-300 uppercase tracking-wider">Tấn nhân đại
+                                    lý:</span>
+                                <span id="asideDealerTons"
+                                    class="text-base font-extrabold text-amber-300 tabular-nums">1,9744 Tấn</span>
+                            </div>
+                            <div id="asideDealerExplained" class="text-right text-[11px] text-amber-200/85 mt-0.5">
+                                (= 1 tấn 974,4 kg nhân)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+        </div>
+    </main>
+
+    <!-- Modal Cấu hình Liên kết Google Sheets -->
+    <div id="configModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-base sm:text-lg font-bold text-slate-900">Cấu hình nguồn Google Sheets</h3>
+                <button onclick="toggleConfigModal()"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="mt-4 space-y-3">
+                <label class="block text-xs font-semibold text-slate-700">
+                    Liên kết Google Sheets đã xuất bản (pubhtml hoặc csv):
+                </label>
+                <input type="url" id="sheetUrlInput"
+                    class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                    placeholder="https://docs.google.com/spreadsheets/d/e/.../pubhtml?gid=17980211&single=true">
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    Dán liên kết xuất bản lên web của Google Sheets. Hệ thống tự động giải mã bảng và cập nhật liên tục
+                    mỗi 15 giây.
+                </p>
+            </div>
+            <div class="mt-5 flex items-center justify-end gap-2">
+                <button onclick="resetDefaultUrl()"
+                    class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+                    Mặc định ban đầu
+                </button>
+                <button onclick="saveSheetUrl()"
+                    class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                    Lưu & Đồng bộ ngay
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // 1. CẤU HÌNH NGUỒN DỮ LIỆU & DỮ LIỆU MẪU CHUẨN XÁC (16 NGÀY - 3 ĐỢT)
+        // ============================================================================
+        const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRWXBHdVz0_dxUG-jleTk-CO6rygnlOKMxqWQgHHZOlim_qnKee4IhzfxyZYB0KfM3rmen1lCgb5Smx/pubhtml?gid=17980211&single=true";
+        const REFRESH_INTERVAL_SEC = 15;
+
+        const FALLBACK_DATA = {
+            title: "Quản Lý Hái Cà Phê",
+            unitPriceText: "1.350 đ",
+            unitPriceNum: 1350,
+            beTotalMoneyText: "16.961.400 đ",
+            haiTotalMoneyText: "18.099.450 đ",
+            grandTotalMoneyText: "35.060.850 đ",
+            totalFreshKgText: "25.971 kg",
+            totalKernelKgText: "6.039,00 kg nhân",
+            dealerTonsText: "1,9744 Tấn nhân đại lý",
+            batches: [
+                {
+                    id: 1,
+                    name: "Đợt 1",
+                    dateRange: "16/11/2026 – 20/11/2026",
+                    freshKgText: "8.395 kg",
+                    freshKgNum: 8395,
+                    ratioText: "4,3",
+                    kernelResultText: "1.952 Đợt 1 (kg nhân)",
+                    dealerText: "1,9744 Tấn Đợt 1",
+                    theme: "cyan"
+                },
+                {
+                    id: 2,
+                    name: "Đợt 2",
+                    dateRange: "21/11/2026 – 26/11/2026",
+                    freshKgText: "9.448 kg",
+                    freshKgNum: 9448,
+                    ratioText: "4,3",
+                    kernelResultText: "2.197 Đợt 2 (kg nhân)",
+                    dealerText: "",
+                    theme: "mint"
+                },
+                {
+                    id: 3,
+                    name: "Đợt 3",
+                    dateRange: "30/11/2026 – 04/12/2026",
+                    freshKgText: "8.128 kg",
+                    freshKgNum: 8128,
+                    ratioText: "4,3",
+                    kernelResultText: "1.890 Đợt 3 (kg nhân)",
+                    dealerText: "",
+                    theme: "amber"
+                }
+            ],
+            rows: [
+                { date: "16/11/2026", beKg: 793, beMoney: "1.070.550 đ", haiKg: 893, haiMoney: "1.205.550 đ", totalKg: 1686, batch: 1, highlight: true },
+                { date: "17/11/2026", beKg: 824, beMoney: "1.112.400 đ", haiKg: 913, haiMoney: "1.232.550 đ", totalKg: 1737, batch: 1, highlight: false },
+                { date: "18/11/2026", beKg: 725, beMoney: "978.750 đ", haiKg: 772, haiMoney: "1.042.200 đ", totalKg: 1497, batch: 1, highlight: true },
+                { date: "19/11/2026", beKg: 890, beMoney: "1.201.500 đ", haiKg: 749, haiMoney: "1.011.150 đ", totalKg: 1639, batch: 1, highlight: false },
+                { date: "20/11/2026", beKg: 845, beMoney: "1.140.750 đ", haiKg: 991, haiMoney: "1.337.850 đ", totalKg: 1836, batch: 1, highlight: true },
+                { date: "21/11/2026", beKg: 622, beMoney: "839.700 đ", haiKg: 779, haiMoney: "1.051.650 đ", totalKg: 1401, batch: 2, highlight: false },
+                { date: "22/11/2026", beKg: 505, beMoney: "681.750 đ", haiKg: 383, haiMoney: "517.050 đ", totalKg: 888, batch: 2, highlight: true },
+                { date: "23/11/2026", beKg: 975, beMoney: "1.316.250 đ", haiKg: 1043, haiMoney: "1.408.050 đ", totalKg: 2018, batch: 2, highlight: false },
+                { date: "24/11/2026", beKg: 863, beMoney: "1.165.050 đ", haiKg: 903, haiMoney: "1.219.050 đ", totalKg: 1766, batch: 2, highlight: true },
+                { date: "25/11/2026", beKg: 777, beMoney: "1.048.950 đ", haiKg: 972, haiMoney: "1.312.200 đ", totalKg: 1749, batch: 2, highlight: false },
+                { date: "26/11/2026", beKg: 750, beMoney: "1.012.500 đ", haiKg: 876, haiMoney: "1.182.600 đ", totalKg: 1626, batch: 2, highlight: true },
+                { date: "30/11/2026", beKg: 829, beMoney: "1.119.150 đ", haiKg: 832, haiMoney: "1.123.200 đ", totalKg: 1661, batch: 3, highlight: true },
+                { date: "01/12/2026", beKg: 1004, beMoney: "1.355.400 đ", haiKg: 1044, haiMoney: "1.409.400 đ", totalKg: 2048, batch: 3, highlight: false },
+                { date: "02/12/2026", beKg: 1022, beMoney: "1.379.700 đ", haiKg: 997, haiMoney: "1.345.950 đ", totalKg: 2019, batch: 3, highlight: true },
+                { date: "03/12/2026", beKg: 1140, beMoney: "1.539.000 đ", haiKg: 1260, haiMoney: "1.701.000 đ", totalKg: 2400, batch: 3, highlight: false },
+                { date: "04/12/2026", beKg: 0, beMoney: "0 đ", haiKg: 0, haiMoney: "0 đ", totalKg: 0, batch: 3, highlight: true }
+            ]
+        };
+
+        // Trạng thái toàn cục của ứng dụng
+        const appState = {
+            sheetUrl: localStorage.getItem('coffee_sheet_url') || DEFAULT_SHEET_URL,
+            data: JSON.parse(JSON.stringify(FALLBACK_DATA)),
+            batchFilter: 'all',
+            isAutoRefresh: true,
+            countdown: REFRESH_INTERVAL_SEC,
+            isLiveConnected: false
+        };
+
+        // ============================================================================
+        // 2. HÀM TIỆN ÍCH ĐỊNH DẠNG SỐ & BỘ GIẢI MÃ LƯỚI 2D GOOGLE SHEETS
+        // ============================================================================
+        function formatNumberVN(num) {
+            if (num === null || num === undefined || isNaN(num)) return "0";
+            return Math.round(num).toLocaleString('vi-VN');
+        }
+
+        function parseVietnameseNumber(str) {
+            if (!str) return 0;
+            const cleaned = String(str)
+                .replace(/[^\d,.-]/g, '')
+                .replace(/\./g, '')
+                .replace(',', '.');
+            const val = parseFloat(cleaned);
+            return isNaN(val) ? 0 : val;
+        }
+
+        // Giải thích rõ ràng số Tấn sang Tấn + Kg (ví dụ: 1,9744 Tấn -> "(= 1 tấn 974,4 kg nhân)")
+        function explainTonsInVietnamese(tonsText) {
+            if (!tonsText) return "";
+            const match = String(tonsText).match(/[\d.,]+/);
+            if (!match) return "";
+            const tonsVal = parseVietnameseNumber(match[0]);
+            if (!tonsVal || isNaN(tonsVal)) return "";
+
+            const totalKg = Math.round(tonsVal * 10000) / 10;
+            const wholeTons = Math.floor(totalKg / 1000);
+            const remKg = Math.round((totalKg - wholeTons * 1000) * 10) / 10;
+            const remKgFormatted = remKg.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+
+            if (wholeTons > 0) {
+                return `(= ${wholeTons} tấn ${remKgFormatted} kg nhân)`;
+            }
+            return `(= ${remKgFormatted} kg nhân)`;
+        }
+
+        function buildPubHtmlUrl(rawUrl) {
+            try {
+                let url = rawUrl.trim();
+                if (url.includes('/pub?')) {
+                    url = url.replace('/pub?', '/pubhtml?');
+                }
+                const urlObj = new URL(url);
+                urlObj.searchParams.set('_t', Date.now().toString());
+                return urlObj.toString();
+            } catch (e) {
+                return rawUrl;
+            }
+        }
+
+        function buildCsvUrl(rawUrl) {
+            try {
+                let url = rawUrl.trim();
+                if (url.includes('/pubhtml')) {
+                    url = url.replace('/pubhtml', '/pub');
+                }
+                const urlObj = new URL(url);
+                urlObj.searchParams.set('output', 'csv');
+                urlObj.searchParams.set('_t', Date.now().toString());
+                return urlObj.toString();
+            } catch (e) {
+                return rawUrl;
+            }
+        }
+
+        /**
+         * Bộ giải mã lưới 2D cho table.waffle từ Google Sheets pubhtml:
+         * - Bỏ qua các thẻ <th> đánh số hàng ở đầu mỗi <tr>.
+         * - Mở rộng chính xác rowspan & colspan của tất cả thẻ <td>.
+         * - Tự động tìm các hàng có ngày DD/MM/YYYY và trích xuất cột dữ liệu + các Đợt (1, 2, 3, 4, 5, 6...).
+         */
+        function parseGoogleSheetHtml(htmlText) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlText, 'text/html');
+            const table = doc.querySelector('table.waffle') || doc.querySelector('table');
+            if (!table) return null;
+
+            const grid = [];
+            const trs = Array.from(table.querySelectorAll('tbody tr, tr'));
+
+            trs.forEach((tr, rIdx) => {
+                if (!grid[rIdx]) grid[rIdx] = [];
+                let cIdx = 0;
+
+                // Chỉ lấy các ô dữ liệu <td> (bỏ qua <th> đánh số dòng của Google Sheets)
+                const tds = Array.from(tr.querySelectorAll('td'));
+                if (tds.length === 0) return;
+
+                tds.forEach(cell => {
+                    while (grid[rIdx][cIdx] !== undefined) {
+                        cIdx++;
+                    }
+
+                    const rowspan = parseInt(cell.getAttribute('rowspan') || '1', 10);
+                    const colspan = parseInt(cell.getAttribute('colspan') || '1', 10);
+                    const text = cell.textContent.replace(/\u00a0/g, ' ').trim();
+
+                    for (let r = 0; r < rowspan; r++) {
+                        for (let c = 0; c < colspan; c++) {
+                            if (!grid[rIdx + r]) grid[rIdx + r] = [];
+                            grid[rIdx + r][cIdx + c] = {
+                                text: (r === 0 && c === 0) ? text : '',
+                                masterText: text,
+                                isMaster: (r === 0 && c === 0),
+                                rowspan,
+                                colspan,
+                                masterRow: rIdx
+                            };
+                        }
+                    }
+                    cIdx += colspan;
+                });
+            });
+
+            // Tìm hàng đầu tiên chứa ngày định dạng DD/MM/YYYY
+            const dateRegex = /^\d{1,2}\/\d{1,2}\/\d{2,4}$/;
+            let firstDataRowIdx = -1;
+            let dateColIdx = 0;
+
+            for (let r = 0; r < grid.length; r++) {
+                const row = grid[r];
+                if (!row) continue;
+                for (let c = 0; c < Math.min(row.length, 4); c++) {
+                    const val = (row[c]?.masterText || '').trim();
+                    if (dateRegex.test(val)) {
+                        firstDataRowIdx = r;
+                        dateColIdx = c;
+                        break;
+                    }
+                }
+                if (firstDataRowIdx !== -1) break;
+            }
+
+            if (firstDataRowIdx === -1) return null;
+
+            // Đọc tiêu đề & tổng hợp từ các hàng phía trên hàng dữ liệu đầu tiên
+            let title = FALLBACK_DATA.title;
+            let unitPriceText = FALLBACK_DATA.unitPriceText;
+            let beTotalMoneyText = FALLBACK_DATA.beTotalMoneyText;
+            let haiTotalMoneyText = FALLBACK_DATA.haiTotalMoneyText;
+            let grandTotalMoneyText = FALLBACK_DATA.grandTotalMoneyText;
+            let totalFreshKgText = FALLBACK_DATA.totalFreshKgText;
+            let totalKernelKgText = FALLBACK_DATA.totalKernelKgText;
+            let dealerTonsText = FALLBACK_DATA.dealerTonsText;
+
+            for (let r = 0; r < firstDataRowIdx; r++) {
+                const row = grid[r] || [];
+                row.forEach((cell, c) => {
+                    if (!cell || !cell.isMaster || !cell.masterText) return;
+                    const txt = cell.masterText;
+                    if (txt.toLowerCase().includes('quản lý hái')) title = txt;
+                    if (c === dateColIdx + 8 && txt.includes('đ') && !txt.includes('kg')) unitPriceText = txt;
+                    if (c === dateColIdx + 2 && txt.includes('đ')) beTotalMoneyText = txt;
+                    if (c === dateColIdx + 4 && txt.includes('đ')) haiTotalMoneyText = txt;
+                    if (c === dateColIdx + 5 && txt.includes('đ')) grandTotalMoneyText = txt;
+                    if (c === dateColIdx + 7 && txt.toLowerCase().includes('kg')) totalFreshKgText = txt;
+                    if (c === dateColIdx + 8 && txt.toLowerCase().includes('kg nhân')) totalKernelKgText = txt;
+                    if (c === dateColIdx + 9 && txt.toLowerCase().includes('tấn')) dealerTonsText = txt;
+                });
+            }
+
+            const unitPriceNum = parseVietnameseNumber(unitPriceText) || 1350;
+            const themes = ['cyan', 'mint', 'amber', 'purple', 'rose', 'indigo'];
+            const batchesMap = new Map();
+            const parsedRows = [];
+
+            for (let r = firstDataRowIdx; r < grid.length; r++) {
+                const row = grid[r];
+                if (!row) continue;
+
+                const dateCell = (row[dateColIdx]?.masterText || '').trim();
+                if (!dateRegex.test(dateCell)) continue;
+
+                const cellG = row[dateColIdx + 6]; // Tổng kg cà của đợt
+                const cellH = row[dateColIdx + 7]; // Tỷ lệ (4,3)
+                const cellI = row[dateColIdx + 8]; // Quy đổi nhân (Đợt 1, Đợt 2...)
+                const cellJ = row[dateColIdx + 9]; // Cân đại lý
+
+                // Nhóm theo masterRow của ô gộp cột I hoặc cột G
+                const batchKey = (cellI && cellI.rowspan > 1) ? `I_${cellI.masterRow}`
+                    : (cellG && cellG.rowspan > 1) ? `G_${cellG.masterRow}`
+                        : `R_${cellI?.masterRow ?? cellG?.masterRow ?? r}`;
+
+                if (!batchesMap.has(batchKey)) {
+                    const nextNum = batchesMap.size + 1;
+                    const kernelStr = cellI?.masterText || '';
+                    const batchMatch = kernelStr.match(/Đợt\s*(\d+)/i);
+                    const batchNum = batchMatch ? parseInt(batchMatch[1], 10) : nextNum;
+
+                    batchesMap.set(batchKey, {
+                        id: batchNum,
+                        name: `Đợt ${batchNum}`,
+                        dateRange: dateCell,
+                        _startDate: dateCell,
+                        _endDate: dateCell,
+                        freshKgText: cellG?.masterText || '—',
+                        freshKgNum: parseVietnameseNumber(cellG?.masterText),
+                        ratioText: cellH?.masterText || '4,3',
+                        kernelResultText: kernelStr || `Đợt ${batchNum}`,
+                        dealerText: cellJ?.masterText || '',
+                        theme: themes[(batchNum - 1) % themes.length]
+                    });
+                }
+
+                const batchObj = batchesMap.get(batchKey);
+                batchObj._endDate = dateCell;
+                batchObj.dateRange = batchObj._startDate === batchObj._endDate
+                    ? batchObj._startDate
+                    : `${batchObj._startDate} – ${batchObj._endDate}`;
+
+                const beKg = parseVietnameseNumber(row[dateColIdx + 1]?.masterText);
+                const haiKg = parseVietnameseNumber(row[dateColIdx + 3]?.masterText);
+                const totalKg = parseVietnameseNumber(row[dateColIdx + 5]?.masterText) || (beKg + haiKg);
+
+                const beMoney = row[dateColIdx + 2]?.masterText || `${formatNumberVN(beKg * unitPriceNum)} đ`;
+                const haiMoney = row[dateColIdx + 4]?.masterText || `${formatNumberVN(haiKg * unitPriceNum)} đ`;
+
+                parsedRows.push({
+                    date: dateCell,
+                    beKg,
+                    beMoney,
+                    haiKg,
+                    haiMoney,
+                    totalKg,
+                    batch: batchObj.id,
+                    highlight: (parsedRows.length % 2 === 0)
+                });
+            }
+
+            if (parsedRows.length === 0) return null;
+
+            return {
+                title,
+                unitPriceText,
+                unitPriceNum,
+                beTotalMoneyText,
+                haiTotalMoneyText,
+                grandTotalMoneyText,
+                totalFreshKgText,
+                totalKernelKgText,
+                dealerTonsText,
+                batches: Array.from(batchesMap.values()),
+                rows: parsedRows
+            };
+        }
+
+        // Bộ phân tích CSV dự phòng chuẩn RFC 4180
+        function parseCSV(csvText) {
+            const rows = [];
+            let currentRow = [];
+            let currentVal = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < csvText.length; i++) {
+                const char = csvText[i];
+                const nextChar = csvText[i + 1];
+
+                if (inQuotes) {
+                    if (char === '"' && nextChar === '"') {
+                        currentVal += '"';
+                        i++;
+                    } else if (char === '"') {
+                        inQuotes = false;
+                    } else {
+                        currentVal += char;
+                    }
+                } else {
+                    if (char === '"') {
+                        inQuotes = true;
+                    } else if (char === ',') {
+                        currentRow.push(currentVal.trim());
+                        currentVal = '';
+                    } else if (char === '\r' && nextChar === '\n') {
+                        currentRow.push(currentVal.trim());
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentVal = '';
+                        i++;
+                    } else if (char === '\n' || char === '\r') {
+                        currentRow.push(currentVal.trim());
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentVal = '';
+                    } else {
+                        currentVal += char;
+                    }
+                }
+            }
+            if (currentVal !== '' || currentRow.length > 0) {
+                currentRow.push(currentVal.trim());
+                rows.push(currentRow);
+            }
+            return rows;
+        }
+
+        function mapSheetMatrixToData(matrix) {
+            if (!matrix || matrix.length < 4) return null;
+            const dateRegex = /^\d{1,2}\/\d{1,2}\/\d{2,4}$/;
+
+            const row0 = matrix[0] || [];
+            const row1 = matrix[1] || [];
+
+            const title = row0[0] || FALLBACK_DATA.title;
+            const unitPriceText = row0[8] || FALLBACK_DATA.unitPriceText;
+            const unitPriceNum = parseVietnameseNumber(unitPriceText) || 1350;
+
+            const beTotalMoneyText = row1[2] || FALLBACK_DATA.beTotalMoneyText;
+            const haiTotalMoneyText = row1[4] || FALLBACK_DATA.haiTotalMoneyText;
+            const grandTotalMoneyText = row1[5] || FALLBACK_DATA.grandTotalMoneyText;
+            const totalFreshKgText = row1[7] || FALLBACK_DATA.totalFreshKgText;
+            const totalKernelKgText = row1[8] || FALLBACK_DATA.totalKernelKgText;
+            const dealerTonsText = row1[9] || FALLBACK_DATA.dealerTonsText;
+
+            const parsedRows = [];
+            const extractedBatches = [];
+            const themes = ['cyan', 'mint', 'amber', 'purple', 'rose', 'indigo'];
+            let currentBatchId = 0;
+
+            for (let r = 3; r < matrix.length; r++) {
+                const row = matrix[r];
+                if (!row || row.length === 0) continue;
+
+                const dateCell = (row[0] || '').trim();
+                const colG = (row[6] || '').trim();
+                const colH = (row[7] || '').trim();
+                const colI = (row[8] || '').trim();
+                const colJ = (row[9] || '').trim();
+
+                if (colG || colI) {
+                    const batchNumMatch = colI.match(/Đợt\s*(\d+)/i);
+                    currentBatchId = batchNumMatch ? parseInt(batchNumMatch[1], 10) : (extractedBatches.length + 1);
+
+                    extractedBatches.push({
+                        id: currentBatchId,
+                        name: `Đợt ${currentBatchId}`,
+                        dateRange: dateCell ? `Từ ${dateCell}` : `Đợt ${currentBatchId}`,
+                        freshKgText: colG || '—',
+                        freshKgNum: parseVietnameseNumber(colG),
+                        ratioText: colH || '4,3',
+                        kernelResultText: colI || '—',
+                        dealerText: colJ || '',
+                        theme: themes[(currentBatchId - 1) % themes.length]
+                    });
+                }
+
+                if (dateRegex.test(dateCell)) {
+                    const beKg = parseVietnameseNumber(row[1]);
+                    const haiKg = parseVietnameseNumber(row[3]);
+                    const totalKg = parseVietnameseNumber(row[5]) || (beKg + haiKg);
+
+                    const beMoney = row[2] || `${formatNumberVN(beKg * unitPriceNum)} đ`;
+                    const haiMoney = row[4] || `${formatNumberVN(haiKg * unitPriceNum)} đ`;
+                    const activeBatch = currentBatchId > 0 ? currentBatchId : 1;
+
+                    const batchObj = extractedBatches.find(b => b.id === activeBatch);
+                    if (batchObj) {
+                        if (!batchObj._startDate) batchObj._startDate = dateCell;
+                        batchObj._endDate = dateCell;
+                        batchObj.dateRange = batchObj._startDate === batchObj._endDate
+                            ? batchObj._startDate
+                            : `${batchObj._startDate} – ${batchObj._endDate}`;
+                    }
+
+                    parsedRows.push({
+                        date: dateCell,
+                        beKg,
+                        beMoney,
+                        haiKg,
+                        haiMoney,
+                        totalKg,
+                        batch: activeBatch,
+                        highlight: (parsedRows.length % 2 === 0)
+                    });
+                }
+            }
+
+            if (parsedRows.length === 0) return null;
+
+            return {
+                title,
+                unitPriceText,
+                unitPriceNum,
+                beTotalMoneyText,
+                haiTotalMoneyText,
+                grandTotalMoneyText,
+                totalFreshKgText,
+                totalKernelKgText,
+                dealerTonsText,
+                batches: extractedBatches.length > 0 ? extractedBatches : FALLBACK_DATA.batches,
+                rows: parsedRows
+            };
+        }
+
+        // ============================================================================
+        // 3. TẢI DỮ LIỆU TỰ ĐỘNG TỪ GOOGLE SHEETS (ĐA TẦNG FALLBACK)
+        // ============================================================================
+        async function fetchSheetData() {
+            const pubHtmlUrl = buildPubHtmlUrl(appState.sheetUrl);
+            const csvUrl = buildCsvUrl(appState.sheetUrl);
+            const refreshIcon = document.getElementById('refreshIcon');
+            if (refreshIcon) refreshIcon.classList.add('animate-spin');
+
+            const fetchStrategies = [
+                async () => {
+                    const res = await fetch(pubHtmlUrl, { cache: 'no-store' });
+                    if (!res.ok) throw new Error('Direct HTML failed');
+                    return parseGoogleSheetHtml(await res.text());
+                },
+                async () => {
+                    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(pubHtmlUrl)}`;
+                    const res = await fetch(proxyUrl, { cache: 'no-store' });
+                    if (!res.ok) throw new Error('AllOrigins HTML failed');
+                    return parseGoogleSheetHtml(await res.text());
+                },
+                async () => {
+                    const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(pubHtmlUrl)}`;
+                    const res = await fetch(proxyUrl, { cache: 'no-store' });
+                    if (!res.ok) throw new Error('CorsProxy HTML failed');
+                    return parseGoogleSheetHtml(await res.text());
+                },
+                async () => {
+                    const res = await fetch(csvUrl, { cache: 'no-store' });
+                    if (!res.ok) throw new Error('Direct CSV failed');
+                    const text = await res.text();
+                    if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) return null;
+                    return mapSheetMatrixToData(parseCSV(text));
+                },
+                async () => {
+                    const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(csvUrl)}`;
+                    const res = await fetch(proxyUrl, { cache: 'no-store' });
+                    if (!res.ok) throw new Error('CorsProxy CSV failed');
+                    const text = await res.text();
+                    if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) return null;
+                    return mapSheetMatrixToData(parseCSV(text));
+                }
+            ];
+
+            let mappedData = null;
+            for (const strategy of fetchStrategies) {
+                try {
+                    const result = await strategy();
+                    if (result && result.rows && result.rows.length > 0) {
+                        mappedData = result;
+                        break;
+                    }
+                } catch (err) {
+                    // Thử chiến lược kế tiếp
+                }
+            }
+
+            if (refreshIcon) {
+                setTimeout(() => refreshIcon.classList.remove('animate-spin'), 400);
+            }
+
+            if (mappedData) {
+                appState.data = mappedData;
+                appState.isLiveConnected = true;
+                if (appState.batchFilter !== 'all') {
+                    const exists = mappedData.batches.some(b => String(b.id) === appState.batchFilter);
+                    if (!exists) appState.batchFilter = 'all';
+                }
+                try {
+                    localStorage.setItem('coffee_cached_data_v2', JSON.stringify(mappedData));
+                } catch (e) { }
+                updateConnectionUI(true);
+                renderAll();
+                return;
+            }
+
+            // Nếu ngoại tuyến, ưu tiên dùng cache gần nhất hoặc FALLBACK_DATA
+            const cached = localStorage.getItem('coffee_cached_data_v2');
+            if (cached && !appState.isLiveConnected) {
+                try {
+                    const parsedCache = JSON.parse(cached);
+                    if (parsedCache && parsedCache.rows && parsedCache.rows.length > 0) {
+                        appState.data = parsedCache;
+                    }
+                } catch (e) { }
+            }
+            appState.isLiveConnected = false;
+            updateConnectionUI(false);
+            renderAll();
+        }
+
+        function updateConnectionUI(isOnline) {
+            const statusIndicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('statusText');
+            const lastUpdatedText = document.getElementById('lastUpdatedText');
+            const noticeBanner = document.getElementById('noticeBanner');
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            lastUpdatedText.textContent = `Cập nhật lúc ${timeStr}`;
+
+            if (isOnline) {
+                statusIndicator.className = "inline-flex items-center gap-1.5 font-medium text-emerald-700";
+                statusText.textContent = "Trực tuyến từ Google Sheets";
+                noticeBanner.classList.add('hidden');
+            } else {
+                statusIndicator.className = "inline-flex items-center gap-1.5 font-medium text-amber-600";
+                statusText.textContent = "Dữ liệu offline (Chờ kết nối)";
+                noticeBanner.classList.remove('hidden');
+            }
+        }
+
+        // ============================================================================
+        // 4. HIỂN THỊ GIAO DIỆN (NÚT LỌC ĐỢT, SO SÁNH BÊ VS HẢI, BẢNG CHI TIẾT, THẺ ĐỢT)
+        // ============================================================================
+        function renderAll() {
+            renderFilterButtons();
+            renderKPIsAndComparison();
+            renderTable();
+            renderBatches();
+        }
+
+        function renderFilterButtons() {
+            const container = document.getElementById('batchFilterContainer');
+            const tableContainer = document.getElementById('tableBatchFilterContainer');
+            const legendContainer = document.getElementById('batchLegendContainer');
+            const batches = appState.data.batches || [];
+
+            const allBtnActive = appState.batchFilter === 'all';
+            let buttonsHtml = `
+                <button type="button" onclick="setBatchFilter('all')" data-filter="all"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${allBtnActive ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'}">
+                    Tất cả (${batches.length} đợt)
+                </button>
+            `;
+
+            batches.forEach(b => {
+                const isActive = appState.batchFilter === String(b.id);
+                buttonsHtml += `
+                    <button type="button" onclick="setBatchFilter('${b.id}')" data-filter="${b.id}"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isActive ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200 hover:bg-emerald-50 hover:border-emerald-300'}">
+                        ${b.name}
+                    </button>
+                `;
+            });
+
+            if (container) container.innerHTML = buttonsHtml;
+            if (tableContainer) tableContainer.innerHTML = buttonsHtml;
+
+            const dotColors = {
+                cyan: 'bg-cyan-100 border-cyan-400',
+                mint: 'bg-emerald-100 border-emerald-400',
+                amber: 'bg-amber-100 border-amber-400',
+                purple: 'bg-purple-100 border-purple-400',
+                rose: 'bg-rose-100 border-rose-400',
+                indigo: 'bg-indigo-100 border-indigo-400'
+            };
+
+            legendContainer.innerHTML = batches.map(b => `
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-sm border ${dotColors[b.theme] || dotColors.cyan}"></span>
+                    <span>${b.name} (${b.dateRange})</span>
+                </span>
+            `).join('');
+        }
+
+        function renderKPIsAndComparison() {
+            const d = appState.data;
+            document.getElementById('sheetTitle').textContent = d.title || "Quản Lý Hái Cà Phê";
+            document.getElementById('kpiUnitPrice').textContent = d.unitPriceText;
+
+            // 1. Thẻ cố định: TỔNG TIỀN CÔNG TẤT CẢ NGƯỜI HÁI toàn bộ các đợt
+            document.getElementById('kpiAllTimeFreshKg').textContent = d.totalFreshKgText;
+            document.getElementById('kpiAllTimeMoney').textContent = d.grandTotalMoneyText;
+
+            // 2. Thẻ Cân cà nhân & Đại lý (kèm giải thích 1,9744 tấn = 1 tấn 974,4 kg)
+            document.getElementById('kpiTotalKernelKg').textContent = d.totalKernelKgText;
+            document.getElementById('kpiDealerTons').textContent = d.dealerTonsText;
+            const explainedText = explainTonsInVietnamese(d.dealerTonsText);
+            document.getElementById('kpiDealerExplained').textContent = explainedText || "Cân thực tế tại đại lý";
+
+            // 3. Tính toán số liệu cho KHUNG SO SÁNH BÊ VÀ HẢI theo phạm vi đang chọn (Tất cả hoặc từng Đợt)
+            const isAll = appState.batchFilter === 'all';
+            const scopedRows = isAll
+                ? d.rows
+                : d.rows.filter(r => String(r.batch) === appState.batchFilter);
+
+            const scopedBeKg = scopedRows.reduce((sum, r) => sum + (r.beKg || 0), 0);
+            const scopedHaiKg = scopedRows.reduce((sum, r) => sum + (r.haiKg || 0), 0);
+            const scopedTotalKg = scopedBeKg + scopedHaiKg;
+
+            const scopedBeMoney = scopedRows.reduce((sum, r) => sum + parseVietnameseNumber(r.beMoney), 0);
+            const scopedHaiMoney = scopedRows.reduce((sum, r) => sum + parseVietnameseNumber(r.haiMoney), 0);
+            const scopedGrandMoney = scopedBeMoney + scopedHaiMoney;
+
+            const bePct = scopedTotalKg > 0 ? ((scopedBeKg / scopedTotalKg) * 100) : 50;
+            const haiPct = scopedTotalKg > 0 ? (100 - bePct) : 50;
+
+            const activeBatchObj = !isAll ? d.batches.find(b => String(b.id) === appState.batchFilter) : null;
+            const scopeTitle = isAll
+                ? `Tất cả các đợt (${d.batches.length} đợt)`
+                : `${activeBatchObj ? activeBatchObj.name : 'Đợt ' + appState.batchFilter} (${activeBatchObj?.dateRange || ''})`;
+
+            document.getElementById('activeScopeBadge').textContent = `Đang xem: ${isAll ? 'Tất cả các đợt' : (activeBatchObj?.name || 'Đợt ' + appState.batchFilter)}`;
+            document.getElementById('scopeTotalLabel').textContent = isAll
+                ? 'Tổng tiền công (Tất cả các đợt):'
+                : `Thành tiền riêng ${activeBatchObj?.name || 'Đợt ' + appState.batchFilter}:`;
+            document.getElementById('scopeTotalKgSub').textContent = `${formatNumberVN(scopedTotalKg)} kg cà tươi`;
+            document.getElementById('scopeTotalMoney').textContent = isAll
+                ? d.grandTotalMoneyText
+                : `${formatNumberVN(scopedGrandMoney)} đ`;
+
+            // Cập nhật khung của BÊ
+            document.getElementById('beScopeSubtitle').textContent = scopeTitle;
+            document.getElementById('beScopeKg').textContent = `${formatNumberVN(scopedBeKg)} kg`;
+            document.getElementById('beScopeMoney').textContent = isAll
+                ? d.beTotalMoneyText
+                : `${formatNumberVN(scopedBeMoney)} đ`;
+            document.getElementById('beSharePercent').textContent = `${bePct.toFixed(1).replace('.', ',')}%`;
+            document.getElementById('beProgressBar').style.width = `${bePct}%`;
+
+            // Cập nhật khung của HẢI
+            document.getElementById('haiScopeSubtitle').textContent = scopeTitle;
+            document.getElementById('haiScopeKg').textContent = `${formatNumberVN(scopedHaiKg)} kg`;
+            document.getElementById('haiScopeMoney').textContent = isAll
+                ? d.haiTotalMoneyText
+                : `${formatNumberVN(scopedHaiMoney)} đ`;
+            document.getElementById('haiSharePercent').textContent = `${haiPct.toFixed(1).replace('.', ',')}%`;
+            document.getElementById('haiProgressBar').style.width = `${haiPct}%`;
+
+            // Cập nhật tiêu đề phụ trên header bảng
+            document.getElementById('thBeTotalMoney').textContent = isAll ? d.beTotalMoneyText : `${formatNumberVN(scopedBeMoney)} đ`;
+            document.getElementById('thHaiTotalMoney').textContent = isAll ? d.haiTotalMoneyText : `${formatNumberVN(scopedHaiMoney)} đ`;
+            document.getElementById('thGrandTotalMoney').textContent = isAll ? d.grandTotalMoneyText : `${formatNumberVN(scopedGrandMoney)} đ`;
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('harvestTableBody');
+            const tfoot = document.getElementById('harvestTableFoot');
+            const searchQuery = (document.getElementById('dateSearchInput').value || '').trim().toLowerCase();
+
+            const filteredRows = appState.data.rows.filter(row => {
+                const matchBatch = appState.batchFilter === 'all' || String(row.batch) === appState.batchFilter;
+                const matchSearch = !searchQuery || row.date.toLowerCase().includes(searchQuery);
+                return matchBatch && matchSearch;
+            });
+
+            if (filteredRows.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-10 text-center text-slate-500 text-sm">
+                            Không tìm thấy dữ liệu thu hái phù hợp với bộ lọc hiện tại.
+                        </td>
+                    </tr>
+                `;
+                tfoot.innerHTML = '';
+                document.getElementById('rowCountLabel').textContent = '0 ngày';
+                return;
+            }
+
+            let sumBeKg = 0;
+            let sumBeMoney = 0;
+            let sumHaiKg = 0;
+            let sumHaiMoney = 0;
+            let sumTotalKg = 0;
+
+            const batchColorPalette = [
+                { rowOdd: 'bg-cyan-50/75 hover:bg-cyan-100/60', rowEven: 'bg-white hover:bg-cyan-50/40', stickyOdd: 'bg-[#ecfeff]', stickyEven: 'bg-white', dot: 'bg-cyan-500' },
+                { rowOdd: 'bg-emerald-50/55 hover:bg-emerald-100/50', rowEven: 'bg-emerald-50/55 hover:bg-emerald-100/50', stickyOdd: 'bg-[#f3fdf7]', stickyEven: 'bg-[#f3fdf7]', dot: 'bg-emerald-500' },
+                { rowOdd: 'bg-amber-100/70 hover:bg-amber-100', rowEven: 'bg-amber-50/45 hover:bg-amber-50/80', stickyOdd: 'bg-[#fef3c7]', stickyEven: 'bg-[#fffbeb]', dot: 'bg-amber-500' },
+                { rowOdd: 'bg-purple-50/70 hover:bg-purple-100/50', rowEven: 'bg-white hover:bg-purple-50/40', stickyOdd: 'bg-[#faf5ff]', stickyEven: 'bg-white', dot: 'bg-purple-500' },
+                { rowOdd: 'bg-rose-50/70 hover:bg-rose-100/50', rowEven: 'bg-white hover:bg-rose-50/40', stickyOdd: 'bg-[#fff1f2]', stickyEven: 'bg-white', dot: 'bg-rose-500' },
+                { rowOdd: 'bg-indigo-50/70 hover:bg-indigo-100/50', rowEven: 'bg-white hover:bg-indigo-50/40', stickyOdd: 'bg-[#eef2ff]', stickyEven: 'bg-white', dot: 'bg-indigo-500' }
+            ];
+
+            const rowsHtml = filteredRows.map(row => {
+                sumBeKg += row.beKg || 0;
+                sumBeMoney += parseVietnameseNumber(row.beMoney);
+                sumHaiKg += row.haiKg || 0;
+                sumHaiMoney += parseVietnameseNumber(row.haiMoney);
+                sumTotalKg += row.totalKg || 0;
+
+                const palette = batchColorPalette[(row.batch - 1) % batchColorPalette.length] || batchColorPalette[0];
+                const rowBgClass = row.highlight ? palette.rowOdd : palette.rowEven;
+                const stickyBgClass = row.highlight ? palette.stickyOdd : palette.stickyEven;
+                const badgeDot = palette.dot;
+                const isZeroRow = (row.totalKg === 0);
+
+                return `
+                    <tr class="${rowBgClass} transition-colors ${isZeroRow ? 'text-slate-400' : 'text-slate-800'}">
+                        <td class="sticky-col sticky-col-shadow ${stickyBgClass} px-3.5 py-2.5 font-semibold text-slate-900 border-r border-slate-200/80">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full ${badgeDot} shrink-0" title="Đợt ${row.batch}"></span>
+                                <span>${row.date}</span>
+                                <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-white/80 border border-slate-200/80 text-slate-500">Đ${row.batch}</span>
+                            </div>
+                        </td>
+                        <td class="px-3 py-2.5 text-right font-medium ${row.beKg > 0 ? 'text-sky-900' : 'text-slate-400'}">
+                            ${row.beKg > 0 ? formatNumberVN(row.beKg) : '—'}
+                        </td>
+                        <td class="px-3 py-2.5 text-right text-slate-600 border-r border-slate-200/80">
+                            ${row.beMoney}
+                        </td>
+                        <td class="px-3 py-2.5 text-right font-medium ${row.haiKg > 0 ? 'text-teal-900' : 'text-slate-400'}">
+                            ${row.haiKg > 0 ? formatNumberVN(row.haiKg) : '—'}
+                        </td>
+                        <td class="px-3 py-2.5 text-right text-slate-600 border-r border-slate-200/80">
+                            ${row.haiMoney}
+                        </td>
+                        <td class="px-3.5 py-2.5 text-right font-bold ${row.totalKg > 0 ? 'text-emerald-800' : 'text-slate-400'}">
+                            ${formatNumberVN(row.totalKg)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tbody.innerHTML = rowsHtml;
+
+            const isAll = appState.batchFilter === 'all';
+            const totalLabel = isAll
+                ? `Tổng tất cả (${filteredRows.length} ngày)`
+                : `Tổng Đợt ${appState.batchFilter} (${filteredRows.length} ngày)`;
+
+            tfoot.innerHTML = `
+                <tr>
+                    <td class="sticky-col sticky-col-shadow bg-slate-100 px-3.5 py-3 text-slate-900 border-r border-slate-200/80">
+                        ${totalLabel}
+                    </td>
+                    <td class="px-3 py-3 text-right text-sky-900">${formatNumberVN(sumBeKg)} kg</td>
+                    <td class="px-3 py-3 text-right text-rose-600 border-r border-slate-200/80">${formatNumberVN(sumBeMoney)} đ</td>
+                    <td class="px-3 py-3 text-right text-teal-900">${formatNumberVN(sumHaiKg)} kg</td>
+                    <td class="px-3 py-3 text-right text-rose-600 border-r border-slate-200/80">${formatNumberVN(sumHaiMoney)} đ</td>
+                    <td class="px-3.5 py-3 text-right text-emerald-900 text-sm sm:text-base">${formatNumberVN(sumTotalKg)} kg</td>
+                </tr>
+            `;
+
+            document.getElementById('rowCountLabel').textContent = `Hiển thị ${filteredRows.length} / ${appState.data.rows.length} ngày`;
+        }
+
+        function renderBatches() {
+            const container = document.getElementById('batchesContainer');
+            const batches = appState.data.batches || [];
+
+            document.getElementById('totalBatchesBadge').textContent = `${batches.length} Đợt`;
+            document.getElementById('asideFreshLabel').textContent = `Tổng cà tươi ${batches.length} đợt:`;
+
+            const themeStyles = {
+                cyan: { card: 'bg-cyan-50/75 border-cyan-200/90', badge: 'bg-cyan-600 text-white', accent: 'text-cyan-950', sub: 'text-cyan-800' },
+                mint: { card: 'bg-emerald-50/70 border-emerald-200/90', badge: 'bg-emerald-600 text-white', accent: 'text-emerald-950', sub: 'text-emerald-800' },
+                amber: { card: 'bg-amber-50/85 border-amber-200/90', badge: 'bg-amber-600 text-white', accent: 'text-amber-950', sub: 'text-amber-800' },
+                purple: { card: 'bg-purple-50/75 border-purple-200/90', badge: 'bg-purple-600 text-white', accent: 'text-purple-950', sub: 'text-purple-800' },
+                rose: { card: 'bg-rose-50/75 border-rose-200/90', badge: 'bg-rose-600 text-white', accent: 'text-rose-950', sub: 'text-rose-800' },
+                indigo: { card: 'bg-indigo-50/75 border-indigo-200/90', badge: 'bg-indigo-600 text-white', accent: 'text-indigo-950', sub: 'text-indigo-800' }
+            };
+
+            container.innerHTML = batches.map(batch => {
+                const style = themeStyles[batch.theme] || themeStyles.cyan;
+                const isSelected = appState.batchFilter === String(batch.id);
+                const dealerSubExplain = batch.dealerText ? explainTonsInVietnamese(batch.dealerText) : '';
+
+                return `
+                    <div onclick="setBatchFilter('${batch.id}')" class="cursor-pointer rounded-xl p-3.5 border-2 ${isSelected ? 'ring-2 ring-emerald-500 border-emerald-500 shadow-md' : style.card} hover:shadow-md transition-all">
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold ${style.badge}">
+                                    ${batch.name}
+                                </span>
+                                <span class="text-xs font-medium ${style.sub}">${batch.dateRange}</span>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-md bg-white/90 border border-slate-200/80 text-[11px] font-bold text-slate-700 tabular-nums">
+                                Tỷ lệ: ${batch.ratioText}
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-200/60">
+                            <div>
+                                <div class="text-[11px] text-slate-500">Tổng kg cà tươi</div>
+                                <div class="text-sm sm:text-base font-extrabold ${style.accent} tabular-nums mt-0.5">
+                                    ${batch.freshKgText}
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-[11px] text-slate-500">Quy đổi cà nhân</div>
+                                <div class="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums mt-0.5">
+                                    ${batch.kernelResultText}
+                                </div>
+                            </div>
+                        </div>
+
+                        ${batch.dealerText ? `
+                            <div class="mt-2.5 pt-2 border-t border-slate-200/70 flex flex-col gap-1 text-xs">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-medium text-slate-600">Cân đại lý:</span>
+                                    <span class="font-extrabold text-rose-700 bg-white/95 px-2 py-0.5 rounded-md border border-rose-200/70 tabular-nums">
+                                        ${batch.dealerText}
+                                    </span>
+                                </div>
+                                ${dealerSubExplain ? `<div class="text-right text-[11px] font-medium text-slate-600">${dealerSubExplain}</div>` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('asideTotalFreshKg').textContent = appState.data.totalFreshKgText;
+            document.getElementById('asideTotalKernelKg').textContent = appState.data.totalKernelKgText;
+            document.getElementById('asideDealerTons').textContent = appState.data.dealerTonsText;
+            const asideExplain = explainTonsInVietnamese(appState.data.dealerTonsText);
+            document.getElementById('asideDealerExplained').textContent = asideExplain || '';
+        }
+
+        // ============================================================================
+        // 5. TƯƠNG TÁC NGƯỜI DÙNG & BỘ ĐẾM TỰ ĐỘNG CẬP NHẬT
+        // ============================================================================
+        function setBatchFilter(filterVal) {
+            if (appState.batchFilter === String(filterVal) && filterVal !== 'all') {
+                appState.batchFilter = 'all';
+            } else {
+                appState.batchFilter = String(filterVal);
+            }
+            renderAll();
+        }
+
+        function manualRefresh() {
+            appState.countdown = REFRESH_INTERVAL_SEC;
+            updateCountdownUI();
+            fetchSheetData();
+        }
+
+        function updateCountdownUI() {
+            const el = document.getElementById('countdownTimer');
+            if (el) {
+                el.textContent = appState.isAutoRefresh ? `${appState.countdown}s` : 'Tắt';
+            }
+        }
+
+        function toggleConfigModal() {
+            const modal = document.getElementById('configModal');
+            const input = document.getElementById('sheetUrlInput');
+            if (modal.classList.contains('hidden')) {
+                input.value = appState.sheetUrl;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function saveSheetUrl() {
+            const input = document.getElementById('sheetUrlInput').value.trim();
+            if (input) {
+                appState.sheetUrl = input;
+                localStorage.setItem('coffee_sheet_url', input);
+                toggleConfigModal();
+                manualRefresh();
+            }
+        }
+
+        function resetDefaultUrl() {
+            appState.sheetUrl = DEFAULT_SHEET_URL;
+            localStorage.removeItem('coffee_sheet_url');
+            document.getElementById('sheetUrlInput').value = DEFAULT_SHEET_URL;
+        }
+
+        // Khởi chạy ngay khi tải trang
+        document.addEventListener('DOMContentLoaded', () => {
+            // Render ngay dữ liệu để hiển thị tức thì
+            renderAll();
+
+            const toggle = document.getElementById('autoRefreshToggle');
+            toggle.addEventListener('change', (e) => {
+                appState.isAutoRefresh = e.target.checked;
+                if (appState.isAutoRefresh) {
+                    appState.countdown = REFRESH_INTERVAL_SEC;
+                }
+                updateCountdownUI();
+            });
+
+            // Tải dữ liệu trực tiếp từ Google Sheets
+            fetchSheetData();
+
+        });
+    </script>
+</body>
+
+</html>
